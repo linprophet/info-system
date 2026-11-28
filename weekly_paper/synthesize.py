@@ -51,6 +51,8 @@ def synthesize_week(
     items: list[dict],
     sources: list[Source],
     *,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     show_progress: bool = True,
 ) -> tuple[str, CostTracker]:
     """Generate the final paper-focused weekly markdown."""
@@ -77,7 +79,11 @@ def synthesize_week(
     topic_counts = Counter(it.get("topic") for it in kept)
 
     payload = [_item_for_synth(it, src_by_id.get(it["source_id"])) for it in kept]
-    start, end = week_bounds(week_id)
+    if date_from and date_to:
+        d_from, d_to = date_from, date_to
+    else:
+        start, end = week_bounds(week_id[:8])
+        d_from, d_to = str(start.date()), str(end.date())
     distinct_sources = len({it["source_id"] for it in kept})
 
     system = PROMPT_PATH.read_text(encoding="utf-8")
@@ -88,8 +94,8 @@ def synthesize_week(
 
     user = (
         f"WEEK_ID: {week_id}\n"
-        f"DATE_FROM: {start.date()}\n"
-        f"DATE_TO: {end.date()}\n"
+        f"DATE_FROM: {d_from}\n"
+        f"DATE_TO: {d_to}\n"
         f"N_ITEMS: {len(kept)}\n"
         f"N_SOURCES: {distinct_sources}\n"
         f"N_DROPPED: {len(dropped)}  (= {n_heur} heuristic + {n_llm} LLM-low-score/noise)\n\n"

@@ -1,10 +1,12 @@
 """weekly_paper · CLI 入口。
 
 子命令:
-    ingest  抓 sources.json + 7 topics 的 verified blog → items/<week>.jsonl
+    ingest  抓 sources.json + 7 topics 的 verified blog → items/<pub_week>.jsonl
+            (hf-papers 自动回刷上次水位线到本周，避免周尾/跨周漏抓)
+    queue   查看未报队列和下一次 report 的分片计划 (无 LLM)
     filter  items -> filtered (LLM topic classifier)
     synth   filtered -> reports/<week>-paper.md
-    report  filter + synth 一气呵成
+    report  增量 filter + synth (不足一周出 1 份，超过一周按周切多份；或显式 --week)
     status  每个源的运行健康度
 """
 
@@ -14,8 +16,7 @@ import argparse
 import concurrent.futures as cf
 import logging
 import sys
-from dataclasses import asdict
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import Optional
 
 from weekly_report.compose import filter_in_week
@@ -23,14 +24,20 @@ from weekly_report.ingest.rss import ingest_source
 from weekly_report.items import Item
 from weekly_report.sources import Source
 from weekly_report.storage import (
+    ReportedIndex,
     SeenIndex,
     SourceState,
     StateFile,
-    append_jsonl,
+    WatermarkFile,
+    append_items_by_week,
     iso_week_id,
+    load_all_items,
     perf,
+    plan_report_batches,
     read_jsonl,
     utc_now_iso,
+    week_bounds,
+    weeks_between,
 )
 
 from .filter import filter_week, write_filtered
@@ -54,18 +61,67 @@ def _load_sources(only_topic: Optional[str]) -> list[Source]:
     return load_all_paper_sources(only_topic).sources
 
 
-def _ingest_one(s: Source, st: SourceState, week_id: str) -> tuple[list[Item], str]:
-    """根据 source.type 路由到对应 ingest 适配器。"""
+def _rebuild_site() -> None:
+    try:
+        from build_site import build_site
+
+        html_p, _, n_weeks = build_site()
+        print(f"[site] updated {html_p} ({n_weeks} weeks)", flush=True)
+    except Exception as e:
+        log.warning("site rebuild skipped: %s", e)
+
+
+def _ingest_hf_range(
+    s: Source,
+    st: SourceState,
+    target_weeks: list[str],
+) -> tuple[list[Item], str, bool]:
+    """Fetch hf-papers across `target_weeks` (inclusive), deduped by item.id.
+
+    Returns (items, status, latest_week_ok).
+    """
+    by_id: dict[str, Item] = {}
+    any_ok = False
+    latest_ok = False
+    last_err = ""
+    for w in target_weeks:
+        w_items, w_status = ingest_hf_papers(s, st, week_id=w)
+        if w_status == "ok":
+            any_ok = True
+            if w == target_weeks[-1]:
+                latest_ok = True
+            for it in w_items:
+                if it.id not in by_id:
+                    by_id[it.id] = it
+        else:
+            last_err = st.last_error or f"{w}: fail"
+    if not any_ok:
+        st.last_error = last_err
+        return [], "fail", False
+    st.last_error = ""
+    return list(by_id.values()), "ok", latest_ok
+
+
+def _ingest_one(
+    s: Source,
+    st: SourceState,
+    week_id: str,
+    hf_weeks: list[str],
+) -> tuple[list[Item], str, bool]:
+    """根据 source.type 路由到对应 ingest 适配器。Returns (items, status, hf_latest_ok)."""
     if s.type == "hf-papers":
-        return ingest_hf_papers(s, st, week_id=week_id)
+        return _ingest_hf_range(s, st, hf_weeks)
     if s.type == "alphaxiv":
-        return ingest_alphaxiv(s, st, week_id=week_id)
+        items, status = ingest_alphaxiv(s, st, week_id=week_id)
+        return items, status, False
     # 默认 RSS / Atom / YouTube
-    return ingest_source(s, st)
+    items, status = ingest_source(s, st)
+    return items, status, False
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     ensure_data_dirs()
+    explicit_week = bool(args.week)
     week_id = args.week or iso_week_id()
     sources = _load_sources(args.topic)
     if args.source:
@@ -79,36 +135,46 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     if n_disabled and not args.source:
         print(f"[ingest] skipping {n_disabled} disabled source(s)", flush=True)
 
-    items_path = ITEMS_DIR / f"{week_id}.jsonl"
+    wm = WatermarkFile(STATE_DIR / "watermark.json", reports_dir=REPORTS_DIR)
+    if explicit_week:
+        hf_weeks = [week_id]
+    else:
+        start_hf = wm.data.last_hf_week or week_id
+        hf_weeks = weeks_between(start_hf, week_id, max_weeks=8)
+
     state = StateFile(STATE_DIR / "sources.json")
     seen = SeenIndex(STATE_DIR / "seen.jsonl")
 
+    hf_note = f" hf_weeks={hf_weeks[0]}..{hf_weeks[-1]}({len(hf_weeks)})" if len(hf_weeks) > 1 else f" hf_weeks={hf_weeks[0]}"
     print(
-        f"[ingest] week={week_id} sources={len(sources)} workers={args.workers}",
+        f"[ingest] week={week_id}{hf_note} sources={len(sources)} workers={args.workers}",
         flush=True,
     )
 
     total_new = total_dup = total_errs = 0
 
-    def work(s: Source) -> tuple[Source, list[Item], str, float]:
+    def work(s: Source) -> tuple[Source, list[Item], str, float, bool]:
         st = state.get(s.id)
         st.last_run_at = utc_now_iso()
         t0 = perf()
-        items, status = _ingest_one(s, st, week_id)
+        items, status, hf_latest_ok = _ingest_one(s, st, week_id, hf_weeks)
         elapsed = perf() - t0
         st.last_run_status = status
         if status == "fail":
             st.consecutive_failures += 1
         elif status == "ok":
             st.consecutive_failures = 0
-        return s, items, status, elapsed
+        return s, items, status, elapsed, hf_latest_ok
 
     with cf.ThreadPoolExecutor(max_workers=args.workers) as ex:
         results = list(ex.map(work, sources))
 
     new_items_buf: list[dict] = []
-    for s, items, status, elapsed in results:
+    hf_updated = False
+    for s, items, status, elapsed, hf_latest_ok in results:
         st = state.get(s.id)
+        if s.type == "hf-papers" and hf_latest_ok and not explicit_week:
+            hf_updated = True
         new = dup = 0
         for it in items:
             if it.id in seen:
@@ -135,8 +201,16 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         print(f"  {emoji} {s.id:40s}  {note:55s}  ({elapsed * 1000:5.0f}ms)", flush=True)
 
     if new_items_buf:
-        n_written = append_jsonl(items_path, new_items_buf)
-        print(f"\n[ingest] wrote {n_written} new items to {items_path}", flush=True)
+        by_week = append_items_by_week(ITEMS_DIR, new_items_buf, fallback_week=week_id)
+        dist = ", ".join(f"{w}:{n}" for w, n in by_week.items())
+        print(
+            f"\n[ingest] wrote {sum(by_week.values())} new items by published week ({dist})",
+            flush=True,
+        )
+
+    if hf_updated:
+        wm.data.last_hf_week = week_id
+        wm.save()
 
     state.save()
     seen.close()
@@ -149,21 +223,54 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_queue(args: argparse.Namespace) -> int:
+    ensure_data_dirs()
+    wm = WatermarkFile(STATE_DIR / "watermark.json", reports_dir=REPORTS_DIR)
+    reported = ReportedIndex(STATE_DIR / "reported.jsonl")
+    raw = load_all_items(ITEMS_DIR)
+    batches, deferred = plan_report_batches(
+        raw,
+        reported,
+        wm.data,
+        tracks=["paper"],
+        reports_dir=REPORTS_DIR,
+        grace_days=args.grace_days,
+    )
+    reported.close()
+
+    print(
+        f"[queue] last_report_id={wm.data.last_report_id or '—'} "
+        f"last_report_at={wm.data.last_report_at or '—'} "
+        f"last_hf_week={wm.data.last_hf_week or '—'} "
+        f"reported_urls={len(reported)}"
+    )
+    if not batches and not deferred:
+        print("[queue] 0 unreported items waiting.")
+        return 0
+
+    for i, b in enumerate(batches, 1):
+        mode = "multi-week slice" if b.is_multi_week_slice else "single incremental"
+        print(
+            f"  {i}. {b.report_id:16s}  window={b.date_from}..{b.date_to}  "
+            f"items={len(b.items):4d}  ({mode})"
+        )
+    if deferred:
+        print(
+            f"  (deferred {len(deferred)} tiny current-week tail item(s) for next run)"
+        )
+    return 0
+
+
 def cmd_filter(args: argparse.Namespace) -> int:
     ensure_data_dirs()
     week_id = args.week or iso_week_id()
-    items_path = ITEMS_DIR / f"{week_id}.jsonl"
-    if not items_path.exists():
-        print(f"no items file: {items_path}\nhint: run `ingest` first", file=sys.stderr)
-        return 2
-
-    sources = _load_sources(args.topic)
-    raw = list(read_jsonl(items_path))
+    raw = load_all_items(ITEMS_DIR)
     in_window = filter_in_week(raw, week_id)
     if not in_window:
         print(f"no items in week {week_id}", file=sys.stderr)
         return 2
 
+    sources = _load_sources(args.topic)
     enriched, _ = filter_week(week_id, in_window, sources, keep_threshold=args.threshold)
     out_path = write_filtered(week_id, enriched)
     n_kept = sum(1 for it in enriched if it.get("kept"))
@@ -187,38 +294,152 @@ def cmd_synth(args: argparse.Namespace) -> int:
     md, t = synthesize_week(week_id, items, sources)
     out = write_report(week_id, md)
     print(f"[synth] wrote {out} ({len(md)} chars) · cost ${t.total_cost:.4f}", flush=True)
+    _rebuild_site()
     return 0
+
+
+def _run_one_batch(
+    report_id: str,
+    batch_items: list[dict],
+    sources: list[Source],
+    *,
+    threshold: float,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+) -> tuple[list[dict], float, int, int]:
+    enriched, t1 = filter_week(report_id, batch_items, sources, keep_threshold=threshold)
+    write_filtered(report_id, enriched)
+
+    try:
+        md, t2 = synthesize_week(
+            report_id,
+            enriched,
+            sources,
+            date_from=date_from,
+            date_to=date_to,
+        )
+    except RuntimeError as e:
+        print(f"[report] skipped synth for {report_id}: {e}", flush=True)
+        return enriched, t1.total_cost, t1.total_input, t1.total_output
+
+    out = write_report(report_id, md)
+    print(f"[report] wrote {out}", flush=True)
+    return (
+        enriched,
+        t1.total_cost + t2.total_cost,
+        t1.total_input + t2.total_input,
+        t1.total_output + t2.total_output,
+    )
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    """End-to-end (assuming ingest already done): filter then synthesize."""
+    """End-to-end filter + synth.
+
+    - Without `--week`: smart incremental queue mode (Scheme A).
+      Emits 1 report if elapsed <= 1 week, or splits per ISO week if > 1 week.
+    - With `--week 2026-WXX`: explicit single-week mode (backfill / re-run).
+    """
     ensure_data_dirs()
-    week_id = args.week or iso_week_id()
-    items_path = ITEMS_DIR / f"{week_id}.jsonl"
-    if not items_path.exists():
-        print(f"no items file: {items_path}\nhint: run `ingest` first", file=sys.stderr)
-        return 2
-
     sources = _load_sources(args.topic)
-    raw = list(read_jsonl(items_path))
-    in_window = filter_in_week(raw, week_id)
-    if not in_window:
-        print(f"no items in week {week_id}", file=sys.stderr)
+    raw = load_all_items(ITEMS_DIR)
+    if not raw:
+        print(f"no items under {ITEMS_DIR}\nhint: run `ingest` first", file=sys.stderr)
         return 2
 
-    enriched, t1 = filter_week(week_id, in_window, sources, keep_threshold=args.threshold)
-    write_filtered(week_id, enriched)
+    # --- Explicit --week mode ---
+    if args.week:
+        week_id = args.week
+        in_window = filter_in_week(raw, week_id)
+        if not in_window:
+            print(f"no items in week {week_id}", file=sys.stderr)
+            return 2
+        if args.dry_run:
+            print(f"[report/dry-run] explicit week={week_id} items={len(in_window)}")
+            return 0
+        enriched, cost, n_in, n_out = _run_one_batch(
+            week_id, in_window, sources, threshold=args.threshold
+        )
+        with ReportedIndex(STATE_DIR / "reported.jsonl") as reported:
+            reported.mark_items(enriched, report_id=week_id, tracks=["paper"])
+        print(
+            f"[report] grand total: in={n_in} out={n_out} tokens · ${cost:.4f}",
+            flush=True,
+        )
+        _rebuild_site()
+        return 0
 
-    md, t2 = synthesize_week(week_id, enriched, sources)
-    out = write_report(week_id, md)
-    total_cost = t1.total_cost + t2.total_cost
-    print(
-        f"\n[report] wrote {out}\n"
-        f"[report] grand total: in={t1.total_input + t2.total_input} "
-        f"out={t1.total_output + t2.total_output} tokens · ${total_cost:.4f}",
-        flush=True,
-    )
-    return 0
+    # --- Smart incremental queue mode ---
+    now_dt = datetime.now(timezone.utc)
+    wm = WatermarkFile(STATE_DIR / "watermark.json", reports_dir=REPORTS_DIR)
+    reported = ReportedIndex(STATE_DIR / "reported.jsonl")
+    try:
+        batches, deferred = plan_report_batches(
+            raw,
+            reported,
+            wm.data,
+            tracks=["paper"],
+            reports_dir=REPORTS_DIR,
+            now=now_dt,
+            grace_days=args.grace_days,
+        )
+        if not batches:
+            print(
+                f"[report] no unreported items to process "
+                f"(last_report_id={wm.data.last_report_id or '—'}, "
+                f"deferred={len(deferred)})",
+                flush=True,
+            )
+            return 0
+
+        print(
+            f"[report] incremental plan: {len(batches)} report batch(es), "
+            f"{len(deferred)} deferred tail item(s)",
+            flush=True,
+        )
+        for i, b in enumerate(batches, 1):
+            print(
+                f"  batch {i}/{len(batches)}: {b.report_id} "
+                f"({b.date_from}..{b.date_to}, {len(b.items)} items)",
+                flush=True,
+            )
+        if args.dry_run:
+            return 0
+
+        grand_cost = 0.0
+        grand_in = 0
+        grand_out = 0
+        for idx, b in enumerate(batches):
+            enriched, cost, n_in, n_out = _run_one_batch(
+                b.report_id,
+                b.items,
+                sources,
+                threshold=args.threshold,
+                date_from=b.date_from,
+                date_to=b.date_to,
+            )
+            grand_cost += cost
+            grand_in += n_in
+            grand_out += n_out
+
+            reported.mark_items(enriched, report_id=b.report_id, tracks=["paper"])
+            wm.data.last_report_id = b.report_id
+            is_last = idx == len(batches) - 1
+            if is_last and not deferred:
+                wm.data.last_report_at = utc_now_iso()
+            else:
+                _, w_end = week_bounds(b.base_week)
+                wm.data.last_report_at = min(now_dt, w_end).isoformat()
+            wm.save()
+
+        print(
+            f"\n[report] grand total ({len(batches)} batch(es)): "
+            f"in={grand_in} out={grand_out} tokens · ${grand_cost:.4f}",
+            flush=True,
+        )
+        _rebuild_site()
+        return 0
+    finally:
+        reported.close()
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -245,8 +466,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    pi = sub.add_parser("ingest", help="抓所有 paper-relevant 源 → items/<week>.jsonl")
-    pi.add_argument("--week", help="ISO week id (default: current)")
+    pi = sub.add_parser("ingest", help="抓所有 paper-relevant 源 → items/<pub_week>.jsonl")
+    pi.add_argument("--week", help="显式指定 ISO week id（默认增量回刷 hf-papers）")
     pi.add_argument(
         "--topic",
         help="只加载某个 topic 的源 (research-agi / agent-harness / ...)",
@@ -254,6 +475,10 @@ def main(argv: list[str] | None = None) -> int:
     pi.add_argument("--source", help="只抓单个 source id (debug)")
     pi.add_argument("--workers", type=int, default=10)
     pi.set_defaults(func=cmd_ingest)
+
+    pq = sub.add_parser("queue", help="查看未报队列和下一次 report 分片计划")
+    pq.add_argument("--grace-days", type=int, default=7)
+    pq.set_defaults(func=cmd_queue)
 
     pf = sub.add_parser("filter", help="items -> filtered (LLM topic classifier)")
     pf.add_argument("--week")
@@ -266,10 +491,21 @@ def main(argv: list[str] | None = None) -> int:
     pn.add_argument("--topic")
     pn.set_defaults(func=cmd_synth)
 
-    pr = sub.add_parser("report", help="filter + synth end-to-end")
-    pr.add_argument("--week")
+    pr = sub.add_parser("report", help="filter + synth（默认增量队列，或显式 --week）")
+    pr.add_argument("--week", help="显式 ISO week id（补跑/重跑单周）")
     pr.add_argument("--topic")
     pr.add_argument("--threshold", type=float, default=0.5)
+    pr.add_argument(
+        "--grace-days",
+        type=int,
+        default=7,
+        help="回溯容错天数（兜住延迟发布/故障恢复源，默认 7）",
+    )
+    pr.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="只打印分片计划，不调用 LLM",
+    )
     pr.set_defaults(func=cmd_report)
 
     ps = sub.add_parser("status", help="show per-source pipeline state")

@@ -26,9 +26,11 @@ the SourceState for debugging.
 from __future__ import annotations
 
 import concurrent.futures as cf
+import gzip
 import html
 import logging
 import re
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -52,7 +54,9 @@ MAX_ARTICLES_PER_RUN = 60  # safety cap so a misconfigured prefix can't ddos
 
 
 class _PermissiveRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Follow 308 too (older Python's default handler stops at 308)."""
+    """Follow 308 too (urllib's default HTTPRedirectHandler only binds 301/302/303/307)."""
+
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if code == 308:
@@ -63,20 +67,38 @@ class _PermissiveRedirectHandler(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_PermissiveRedirectHandler())
 
 
-def _fetch(url: str) -> tuple[str, str]:
-    """Fetch url, follow redirects (incl. 308). Returns (final_url, body)."""
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml",
-            "Accept-Language": "en-US,en;q=0.9",
-        },
-    )
-    with _OPENER.open(req, timeout=HTTP_TIMEOUT) as resp:
-        final_url = resp.geturl()
-        body = resp.read().decode("utf-8", errors="ignore")
-    return final_url, body
+def _fetch(url: str, *, retries: int = 2) -> tuple[str, str]:
+    """Fetch url, follow redirects (incl. 308), with light retry on transient errors."""
+    last_exc: Optional[Exception] = None
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        try:
+            with _OPENER.open(req, timeout=HTTP_TIMEOUT) as resp:
+                final_url = resp.geturl()
+                raw = resp.read()
+                if (
+                    resp.headers.get("Content-Encoding", "").lower() == "gzip"
+                    or raw[:2] == b"\x1f\x8b"
+                ):
+                    try:
+                        raw = gzip.decompress(raw)
+                    except Exception:
+                        pass
+                body = raw.decode("utf-8", errors="ignore")
+            return final_url, body
+        except Exception as e:
+            last_exc = e
+            if attempt + 1 < retries:
+                time.sleep(1.5)
+    assert last_exc is not None
+    raise last_exc
 
 
 def _meta_content(html_body: str, *, prop: Optional[str] = None, name: Optional[str] = None) -> str:
@@ -355,6 +377,14 @@ def ingest_scrape(
         return [], "fail"
 
     slugs = _extract_article_slugs(index_html, source.article_url_prefix)
+    if not slugs:
+        # Retry once in case CDN returned a transient challenge/truncated shell page
+        time.sleep(1.5)
+        try:
+            _, index_html = _fetch(source.index_url, retries=1)
+            slugs = _extract_article_slugs(index_html, source.article_url_prefix)
+        except Exception:
+            pass
     if not slugs:
         state.last_error = "parse: no article slugs found on index page"
         return [], "fail"

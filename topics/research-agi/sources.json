@@ -39,7 +39,7 @@
       "tier": "A",
       "lang": "en",
       "homepage": "https://www.alphaxiv.org/",
-      "notes": "Explore 页 = 默认 7-day trending；通过 RSC stream 内嵌的 trendingPapers 数组解析（weekly_paper.ingest.alphaxiv）。早于本周一的 trending paper 会 clamp 到周一。",
+      "notes": "Explore 页 7-day Hot 论文；直接调用 alphaxiv v3 JSON API（weekly_paper.ingest.alphaxiv）。早于目标周一的 trending paper 会 clamp 到周一。",
       "weight": 1.2
     }
   ]

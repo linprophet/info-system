@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import logging
 import re
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -169,16 +170,25 @@ def _entry_to_item(source: Source, entry: dict) -> Optional[Item]:
 # ---------- public adapter ----------
 
 
-def fetch_url(url: str) -> Optional[bytes]:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
-        return resp.read()
+def fetch_url(url: str, *, retries: int = 2) -> Optional[bytes]:
+    last_exc: Optional[Exception] = None
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+                return resp.read()
+        except Exception as e:
+            last_exc = e
+            if attempt + 1 < retries:
+                time.sleep(1.5)
+    assert last_exc is not None
+    raise last_exc
 
 
 def determine_feed_url(source: Source, state: SourceState) -> Optional[str]:

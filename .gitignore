@@ -30,3 +30,6 @@ weekly_paper/data/items/
 weekly_paper/data/filtered/
 weekly_paper/data/cache/
 # state/ and reports/ are committed for history
+
+# Local launchd ingest logs
+logs/

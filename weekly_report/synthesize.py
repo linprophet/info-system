@@ -57,6 +57,8 @@ def synthesize_week(
     sources: list[Source],
     *,
     track: str = "tech",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     show_progress: bool = True,
 ) -> tuple[str, CostTracker]:
     """Generate the final markdown weekly report for one track ('tech' or 'industry').
@@ -89,15 +91,19 @@ def synthesize_week(
     in_track.sort(key=lambda x: -x.get("score", 0.0))
 
     payload = [_item_for_synth(it, src_by_id.get(it["source_id"])) for it in in_track]
-    start, end = week_bounds(week_id)
+    if date_from and date_to:
+        d_from, d_to = date_from, date_to
+    else:
+        start, end = week_bounds(week_id[:8])
+        d_from, d_to = str(start.date()), str(end.date())
     distinct_sources = len({it["source_id"] for it in in_track})
 
     system = PROMPT_PATHS[track].read_text(encoding="utf-8")
     diverted_var = "N_INDUSTRY" if track == "tech" else "N_TECH"
     user = (
         f"WEEK_ID: {week_id}\n"
-        f"DATE_FROM: {start.date()}\n"
-        f"DATE_TO: {(end.date())}\n"
+        f"DATE_FROM: {d_from}\n"
+        f"DATE_TO: {d_to}\n"
         f"N_ITEMS: {len(in_track)}\n"
         f"N_SOURCES: {distinct_sources}\n"
         f"N_DROPPED: {len(dropped)}  (= {n_heur} heuristic + {n_llm} LLM-low-score/noise)\n"
