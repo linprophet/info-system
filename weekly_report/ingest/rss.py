@@ -10,6 +10,7 @@ once and caching back into state (so future runs skip the resolve).
 
 from __future__ import annotations
 
+import gzip
 import html
 import logging
 import re
@@ -182,7 +183,16 @@ def fetch_url(url: str, *, retries: int = 2) -> Optional[bytes]:
         )
         try:
             with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
-                return resp.read()
+                raw = resp.read()
+                if (
+                    resp.headers.get("Content-Encoding", "").lower() == "gzip"
+                    or raw[:2] == b"\x1f\x8b"
+                ):
+                    try:
+                        raw = gzip.decompress(raw)
+                    except Exception:
+                        pass
+                return raw
         except Exception as e:
             last_exc = e
             if attempt + 1 < retries:
