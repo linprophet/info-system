@@ -109,13 +109,17 @@ def load_topic(topic: str) -> tuple[list[Group], list[Source]]:
     return groups, sources
 
 
+_PAPER_ONLY_TOPICS = {"research-agi"}
+
+
 def load_all_industry_topics() -> tuple[list[Group], list[Source]]:
-    """Load every topic dir that has sources.json (NOT scholars.json/orgs.json)."""
+    """Load every industry topic dir that has sources.json (excludes research-agi)."""
     all_groups: list[Group] = []
     all_sources: list[Source] = []
     seen_groups: set[str] = set()
+    seen_sources: set[str] = set()
     for td in sorted(TOPICS_DIR.iterdir()):
-        if not td.is_dir():
+        if not td.is_dir() or td.name in _PAPER_ONLY_TOPICS:
             continue
         if not (td / "sources.json").exists():
             continue
@@ -124,5 +128,8 @@ def load_all_industry_topics() -> tuple[list[Group], list[Source]]:
             if g.id not in seen_groups:
                 all_groups.append(g)
                 seen_groups.add(g.id)
-        all_sources.extend(sources)
+        for s in sources:
+            if s.id not in seen_sources:
+                all_sources.append(s)
+                seen_sources.add(s.id)
     return all_groups, all_sources

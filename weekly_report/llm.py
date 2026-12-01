@@ -173,6 +173,9 @@ def _call(
                 "rate limit (attempt %d/%d), sleeping %.1fs", attempt + 1, max_retries, delay
             )
         except APIError as e:
+            status = getattr(e, "status_code", None)
+            if status in (400, 401, 402, 403, 404):
+                raise RuntimeError(f"Non-retryable LLM API error (HTTP {status}): {e}") from e
             last_exc = e
             log.warning(
                 "api error (attempt %d/%d): %s", attempt + 1, max_retries, e

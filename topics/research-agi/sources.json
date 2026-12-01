@@ -2,11 +2,12 @@
   "$schema_version": "1.0",
   "topic": "research-agi",
   "title": "AGI Research · 周报聚合源（papers / lab blog / 研究 newsletter）",
-  "updated_at": "2026-05-04",
-  "description": "weekly_paper 的 aggregator 源（横跨 7 个 topic 主题）。本文件只列 aggregator；7 个 topic 的 lab 官方 blog 由 weekly_paper.sources_loader 自动从 topics/<topic>/orgs.json 的 verified.blog_rss 字段展开。",
+  "updated_at": "2026-12-01",
+  "description": "weekly_paper 的聚合源与一线研究机构/学者博客（横跨 7 个 topic 主题）。此外 7 个 topic 的 lab 官方 blog 由 weekly_paper.sources_loader 自动从 topics/<topic>/orgs.json 的 blog_rss 字段展开。",
   "groups": [
     {"id": "AGGREGATOR_PAPERS", "name": "Papers Aggregator（多 lab 横跨）"},
-    {"id": "AGGREGATOR_NEWSLETTER", "name": "Research Newsletter（人工精选/总结）"}
+    {"id": "AGGREGATOR_NEWSLETTER", "name": "Research Newsletter / 学者长文（人工精选/深度综述）"},
+    {"id": "LAB_RESEARCH_BLOGS", "name": "一线 Lab / 学术机构官方研究博客"}
   ],
   "sources": [
     {
@@ -21,6 +22,17 @@
       "weight": 1.5
     },
     {
+      "id": "alphaxiv-trending",
+      "name": "alphaxiv · 7-day Trending",
+      "group_id": "AGGREGATOR_PAPERS",
+      "type": "alphaxiv",
+      "tier": "A",
+      "lang": "en",
+      "homepage": "https://www.alphaxiv.org/",
+      "notes": "Explore 页 7-day Hot 论文；直接调用 alphaxiv v3 JSON API（weekly_paper.ingest.alphaxiv）。早于目标周一的 trending paper 会 clamp 到周一。",
+      "weight": 1.2
+    },
+    {
       "id": "dair-ai-newsletter",
       "name": "dair.ai · NLP Newsletter (Elvis Saravia)",
       "group_id": "AGGREGATOR_NEWSLETTER",
@@ -32,15 +44,139 @@
       "notes": "X @dair_ai 同人，Substack 版本是周刊形式，覆盖 NLP / LLM / agent 论文摘要"
     },
     {
-      "id": "alphaxiv-trending",
-      "name": "alphaxiv · 7-day Trending",
-      "group_id": "AGGREGATOR_PAPERS",
-      "type": "alphaxiv",
+      "id": "ahead-of-ai",
+      "name": "Ahead of AI (Sebastian Raschka)",
+      "group_id": "AGGREGATOR_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://magazine.sebastianraschka.com/feed",
+      "homepage": "https://magazine.sebastianraschka.com/",
+      "notes": "LLM 架构、推理与后训练论文深度拆解"
+    },
+    {
+      "id": "interconnects-research",
+      "name": "Interconnects (Nathan Lambert)",
+      "group_id": "AGGREGATOR_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://www.interconnects.ai/feed",
+      "homepage": "https://www.interconnects.ai/",
+      "notes": "RLHF / Post-training / 开源大模型前沿研究追踪"
+    },
+    {
+      "id": "lilian-weng-blog",
+      "name": "Lil'Log (Lilian Weng)",
+      "group_id": "AGGREGATOR_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://lilianweng.github.io/index.xml",
+      "homepage": "https://lilianweng.github.io/",
+      "notes": "低频 S 级深度技术综述（Agent / Harness / RL / Diffusion / 对齐）"
+    },
+    {
+      "id": "epoch-ai-research",
+      "name": "Epoch AI",
+      "group_id": "AGGREGATOR_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://epoch.ai/atom.xml",
+      "homepage": "https://epoch.ai/",
+      "notes": "实证 Scaling Laws、算力、推理效率与前沿 Benchmark 研究"
+    },
+    {
+      "id": "alignment-forum",
+      "name": "AI Alignment Forum",
+      "group_id": "AGGREGATOR_NEWSLETTER",
+      "type": "newsletter",
       "tier": "A",
       "lang": "en",
-      "homepage": "https://www.alphaxiv.org/",
-      "notes": "Explore 页 7-day Hot 论文；直接调用 alphaxiv v3 JSON API（weekly_paper.ingest.alphaxiv）。早于目标周一的 trending paper 会 clamp 到周一。",
-      "weight": 1.2
+      "rss_url": "https://www.alignmentforum.org/feed.xml",
+      "homepage": "https://www.alignmentforum.org/",
+      "notes": "机制可解释性、前沿对齐、评估与安全研究一手论文/技术帖"
+    },
+    {
+      "id": "google-research-blog",
+      "name": "Google Research Blog",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://research.google/blog/rss/",
+      "homepage": "https://research.google/blog/",
+      "notes": "Google Research 官方研究博客（与 DeepMind blog 互补，覆盖 VLM/Reasoning/Robotics/Systems）"
+    },
+    {
+      "id": "deepmind-publications",
+      "name": "Google DeepMind Publications",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://deepmind.google/research/publications/",
+      "article_url_prefix": "https://deepmind.google/research/publications/",
+      "homepage": "https://deepmind.google/research/publications/",
+      "notes": "DeepMind 官方论文列表（SSR scrape，补全 blog 未覆盖的一线论文）"
+    },
+    {
+      "id": "anthropic-research",
+      "name": "Anthropic Research",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://www.anthropic.com/research",
+      "article_url_prefix": "https://www.anthropic.com/research/",
+      "homepage": "https://www.anthropic.com/research",
+      "notes": "Anthropic 官方研究论文、可解释性、对齐与系统工程博客（SSR scrape）"
+    },
+    {
+      "id": "bair-blog",
+      "name": "BAIR Blog (UC Berkeley)",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://bair.berkeley.edu/blog/feed.xml",
+      "homepage": "https://bair.berkeley.edu/blog/",
+      "notes": "伯克利 AI 实验室官方博客（RL / 具身 VLA / Agent / 系统研究）"
+    },
+    {
+      "id": "ms-research-blog",
+      "name": "Microsoft Research Blog",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://www.microsoft.com/en-us/research/feed/",
+      "homepage": "https://www.microsoft.com/en-us/research/blog/",
+      "notes": "微软研究院官方研究博客"
+    },
+    {
+      "id": "nvidia-dev-blog",
+      "name": "NVIDIA Technical Blog",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://developer.nvidia.com/blog/feed/",
+      "homepage": "https://developer.nvidia.com/blog/",
+      "notes": "NVIDIA 模型/算子/Nemotron/Cosmos/GR00T 一线研究与系统优化博客"
+    },
+    {
+      "id": "vllm-blog",
+      "name": "vLLM Blog",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "scrape",
+      "tier": "A",
+      "lang": "en",
+      "index_url": "https://vllm.ai/blog",
+      "article_url_prefix": "https://vllm.ai/blog/",
+      "homepage": "https://vllm.ai/blog",
+      "notes": "开源推理与服务系统工程博客（SSR scrape）"
     }
   ]
 }

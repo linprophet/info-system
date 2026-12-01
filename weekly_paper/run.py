@@ -21,6 +21,7 @@ from typing import Optional
 
 from weekly_report.compose import filter_in_week
 from weekly_report.ingest.rss import ingest_source
+from weekly_report.ingest.web_scrape import ingest_scrape
 from weekly_report.items import Item
 from weekly_report.sources import Source
 from weekly_report.storage import (
@@ -113,6 +114,9 @@ def _ingest_one(
         return _ingest_hf_range(s, st, hf_weeks)
     if s.type == "alphaxiv":
         items, status = ingest_alphaxiv(s, st, week_id=week_id)
+        return items, status, False
+    if s.type == "scrape":
+        items, status = ingest_scrape(s, st)
         return items, status, False
     # 默认 RSS / Atom / YouTube
     items, status = ingest_source(s, st)

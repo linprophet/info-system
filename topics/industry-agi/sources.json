@@ -2,7 +2,7 @@
   "$schema_version": "1.0",
   "topic": "industry-agi",
   "title": "AGI / 科技产业 / 产品 — 周报源",
-  "updated_at": "2026-05-04",
+  "updated_at": "2026-12-01",
   "description": "每周抓 RSS / YouTube / Substack / Apple Podcast，由 weekly_report pipeline 综合成双轨周报。tier=S 必读，A 按需，B 备选。disabled=true 表示暂时关闭（一般是只在公众号发布的源，等自建 RSSHub 时启用）。",
   "groups": [
     {"id": "EN_NEWSLETTER", "name": "英文 Newsletter / Blog（信噪比最高）"},
@@ -52,10 +52,9 @@
       "type": "newsletter",
       "tier": "S",
       "lang": "en",
-      "rss_url": "https://semianalysis.com/feed/",
-      "homepage": "https://semianalysis.com/",
-      "disabled": true,
-      "notes": "RSS 自 2025-09 停更（feed 仅返回历史归档）；正文已迁移付费墙，需要单独处理"
+      "rss_url": "https://newsletter.semianalysis.com/feed",
+      "homepage": "https://newsletter.semianalysis.com/",
+      "notes": "已从停更的 semianalysis.com/feed/ 迁移至 Substack 活源 newsletter.semianalysis.com/feed（算力/芯片/基础设施/AI 商业）"
     },
     {
       "id": "platformer",
@@ -159,6 +158,127 @@
       "lang": "en",
       "rss_url": "https://www.chinatalk.media/feed",
       "homepage": "https://www.chinatalk.media/"
+    },
+    {
+      "id": "the-information",
+      "name": "The Information",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://www.theinformation.com/feed",
+      "homepage": "https://www.theinformation.com/",
+      "notes": "硅谷一线 AI/大厂/融资独家爆料（付费摘要同样高信号）"
+    },
+    {
+      "id": "epoch-ai",
+      "name": "Epoch AI",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://epoch.ai/atom.xml",
+      "homepage": "https://epoch.ai/",
+      "notes": "顶级实证 AI 算力 / Scaling / Frontier Benchmark 研究机构"
+    },
+    {
+      "id": "simon-willison",
+      "name": "Simon Willison's Weblog",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://simonwillison.net/atom/entries/",
+      "homepage": "https://simonwillison.net/",
+      "notes": "只订长文 entries（避开 linkblog 碎条），LLM 工具/Coding Agent/安全工程一线信噪比极高"
+    },
+    {
+      "id": "sebastian-raschka",
+      "name": "Ahead of AI (Sebastian Raschka)",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://magazine.sebastianraschka.com/feed",
+      "homepage": "https://magazine.sebastianraschka.com/",
+      "notes": "LLM 架构、后训练、开源模型与推理深度技术拆解"
+    },
+    {
+      "id": "zvi-mowshowitz",
+      "name": "Don't Worry About the Vase (Zvi Mowshowitz)",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://thezvi.substack.com/feed",
+      "homepage": "https://thezvi.substack.com/",
+      "notes": "高密度周度前沿 AI 能力/评测/安全/产业综合综述"
+    },
+    {
+      "id": "lilian-weng",
+      "name": "Lil'Log (Lilian Weng)",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://lilianweng.github.io/index.xml",
+      "homepage": "https://lilianweng.github.io/",
+      "notes": "低频极高质量深度技术综述（Agent / Harness / RL / 对齐）"
+    },
+    {
+      "id": "karpathy-blog",
+      "name": "Andrej Karpathy Blog",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://karpathy.bearblog.dev/feed/",
+      "homepage": "https://karpathy.bearblog.dev/",
+      "notes": "Andrej Karpathy 个人技术博客（低频必读）"
+    },
+    {
+      "id": "benedict-evans",
+      "name": "Benedict Evans",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://www.ben-evans.com/benedictevans?format=rss",
+      "homepage": "https://www.ben-evans.com/",
+      "notes": "科技与 AI 行业长期格局与商业模式分析"
+    },
+    {
+      "id": "eugene-yan",
+      "name": "Eugene Yan",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://eugeneyan.com/rss/",
+      "homepage": "https://eugeneyan.com/",
+      "notes": "应用 ML / LLM Evals / Agent 工程实践"
+    },
+    {
+      "id": "hamel-husain",
+      "name": "Hamel Husain",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://hamel.dev/index.xml",
+      "homepage": "https://hamel.dev/",
+      "notes": "LLM Evals 与 AI 工程实战"
+    },
+    {
+      "id": "armin-ronacher",
+      "name": "Armin Ronacher (lucumr)",
+      "group_id": "EN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://lucumr.pocoo.org/feed.atom",
+      "homepage": "https://lucumr.pocoo.org/",
+      "notes": "资深系统工程师视角的 Coding Agent 与软件工程范式变化"
     },
 
     {
@@ -300,6 +420,18 @@
       "youtube_handle": "LennysPodcast",
       "homepage": "https://www.youtube.com/@LennysPodcast"
     },
+    {
+      "id": "ai-explained",
+      "name": "AI Explained",
+      "group_id": "EN_YT_PODCAST",
+      "type": "youtube",
+      "tier": "S",
+      "lang": "en",
+      "youtube_handle": "aiexplained-official",
+      "youtube_channel_id": "UCNJ1Ymd5yFuUPtn21xtRbbw",
+      "homepage": "https://www.youtube.com/@aiexplained-official",
+      "notes": "前沿模型发布、评测与基准深度拆解，YouTube 上信噪比最高的 AI 频道之一"
+    },
 
     {
       "id": "anthropic",
@@ -410,6 +542,99 @@
       "homepage": "https://www.youtube.com/@OpenAI",
       "notes": "OpenAI 官方 YouTube 频道（DevDay、产品演示、研究员 talk）。"
     },
+    {
+      "id": "anthropic-news",
+      "name": "Anthropic News",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://www.anthropic.com/news",
+      "article_url_prefix": "https://www.anthropic.com/news/",
+      "homepage": "https://www.anthropic.com/news",
+      "notes": "Anthropic 官方旗舰发布、模型公告、融资/IPO 与战略合作主阵地（SSR scrape）。"
+    },
+    {
+      "id": "anthropic-research",
+      "name": "Anthropic Research",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://www.anthropic.com/research",
+      "article_url_prefix": "https://www.anthropic.com/research/",
+      "homepage": "https://www.anthropic.com/research",
+      "notes": "Anthropic 官方研究论文、安全、对齐与可解释性博客（SSR scrape）。"
+    },
+    {
+      "id": "cursor-blog",
+      "name": "Cursor Blog",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://cursor.com/blog",
+      "article_url_prefix": "https://cursor.com/blog/",
+      "homepage": "https://cursor.com/blog",
+      "notes": "前沿 Coding Agent、自研模型训练与 Agent Harness 工程官方博客（SSR scrape）。"
+    },
+    {
+      "id": "vllm-blog",
+      "name": "vLLM Blog",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "S",
+      "lang": "en",
+      "index_url": "https://vllm.ai/blog",
+      "article_url_prefix": "https://vllm.ai/blog/",
+      "homepage": "https://vllm.ai/blog",
+      "notes": "头部开源推理引擎 vLLM 官方工程与 Day-0 模型支持博客（SSR scrape）。"
+    },
+    {
+      "id": "mistral-news",
+      "name": "Mistral AI News",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "A",
+      "lang": "en",
+      "index_url": "https://mistral.ai/news/",
+      "article_url_prefix": "https://mistral.ai/news/",
+      "homepage": "https://mistral.ai/news/",
+      "notes": "欧洲头部前沿模型 lab Mistral AI 官方模型与产品公告（SSR scrape）。"
+    },
+    {
+      "id": "nvidia-dev-blog",
+      "name": "NVIDIA Technical Blog",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://developer.nvidia.com/blog/feed/",
+      "homepage": "https://developer.nvidia.com/blog/",
+      "notes": "GPU/Blackwell/CUDA/FP4 推理优化、Nemotron、Cosmos 世界模型与 GR00T 具身官方技术博客。"
+    },
+    {
+      "id": "meta-ai-engineering",
+      "name": "Meta AI Research & Engineering",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "newsletter",
+      "tier": "S",
+      "lang": "en",
+      "rss_url": "https://engineering.fb.com/category/ai-research/feed/",
+      "homepage": "https://engineering.fb.com/category/ai-research/",
+      "notes": "Meta 官方 AI 研究与工程博客（Llama / JEPA / 内部 Agent 基础设施）。"
+    },
+    {
+      "id": "cloudflare-ai",
+      "name": "Cloudflare AI Blog",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "en",
+      "rss_url": "https://blog.cloudflare.com/tag/ai/rss/",
+      "homepage": "https://blog.cloudflare.com/tag/ai/",
+      "notes": "Agent 基础设施、MCP、边缘推理与搜索工具一手工程发布。"
+    },
 
     {
       "id": "zhang-xiaojun",
@@ -442,6 +667,17 @@
       "rss_url": "https://www.geekpark.net/rss",
       "homepage": "https://www.geekpark.net/",
       "notes": "中文科技日报，AI/产品/创业广覆盖"
+    },
+    {
+      "id": "baoyu-blog",
+      "name": "宝玉的分享 (baoyu.io)",
+      "group_id": "CN_NEWSLETTER",
+      "type": "newsletter",
+      "tier": "A",
+      "lang": "zh",
+      "rss_url": "https://baoyu.io/feed.xml",
+      "homepage": "https://baoyu.io/",
+      "notes": "中文高信噪比 AI 工程、Prompt、Coding Agent 深度解读与精选译介"
     },
     {
       "id": "syncedreview",
