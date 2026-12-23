@@ -635,6 +635,18 @@
       "homepage": "https://blog.cloudflare.com/tag/ai/",
       "notes": "Agent 基础设施、MCP、边缘推理与搜索工具一手工程发布。"
     },
+    {
+      "id": "lmms-lab",
+      "name": "LMMs-Lab Blog",
+      "group_id": "EN_LAB_OFFICIAL",
+      "type": "scrape",
+      "tier": "A",
+      "lang": "en",
+      "index_url": "https://www.lmms-lab.com/posts/",
+      "article_url_prefix": "https://www.lmms-lab.com/posts/",
+      "homepage": "https://www.lmms-lab.com/posts/",
+      "notes": "多模态/长视频/VLA/视觉上下文压缩开源研究实验室博客（SSR scrape）。"
+    },
 
     {
       "id": "zhang-xiaojun",

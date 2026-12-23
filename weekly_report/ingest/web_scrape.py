@@ -148,6 +148,9 @@ DATE_PATTERNS = [
     re.compile(r'>Updated\s*(?:<!--\s*-->\s*)?([A-Z][a-z]+ \d{1,2},\s*\d{4})'),
     # <time datetime="..."> tags
     re.compile(r'<time[^>]+datetime\s*=\s*"([^"]+)"'),
+    # Inline date spans / Next.js RSC escaped date fields (e.g. LMMs-Lab)
+    re.compile(r'blog-date[^0-9]{0,20}(\d{4}[.\-]\d{2}[.\-]\d{2})'),
+    re.compile(r'\\"date\\"\s*:\s*\\"([^"\\]+)\\"'),
 ]
 
 
@@ -155,6 +158,7 @@ _HUMAN_DATE_FORMATS = [
     "%b %d, %Y",         # "Apr 30, 2026"
     "%B %d, %Y",         # "April 23, 2026"
     "%Y-%m-%d",          # "2024-12-19"
+    "%Y.%m.%d",          # "2026.12.17"
     "%Y-%m-%dT%H:%M:%S",
     "%Y-%m-%dT%H:%M:%SZ",
     "%Y-%m-%dT%H:%M:%S.%fZ",
@@ -224,19 +228,57 @@ def _extract_article_slugs(index_html: str, article_prefix: str) -> list[str]:
 
     # `("?)` captures " or empty. Backreference \1 then matches the same; for
     # unquoted attrs, the slug terminates on whitespace, `>`, `'`, or `"`.
+    # Allow `_` and internal dots (e.g. `llava_onevision_1.5_rl`), skipping asset files.
+    _SKIP_EXTS = (".js", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".xml", ".json", ".pdf")
     slug_re = re.compile(
-        rf'href\s*=\s*("?){prefix_pat}([a-z0-9][a-z0-9-]*)/?\1(?=[\s>"\'])',
+        rf'href\s*=\s*("?){prefix_pat}([a-z0-9][a-z0-9._-]*)/?\1(?=[\s>"\'])',
         re.IGNORECASE,
     )
     seen: set[str] = set()
     slugs: list[str] = []
     for m in slug_re.finditer(index_html):
-        s = m.group(2)
+        s = m.group(2).rstrip(".")
+        if not s or s.lower().endswith(_SKIP_EXTS):
+            continue
         if s in seen:
             continue
         seen.add(s)
         slugs.append(s)
     return slugs
+
+
+def _extract_index_dates(index_html: str, article_prefix: str) -> dict[str, str]:
+    """Best-effort map of slug -> ISO published_at from `<a href=...><time>...</time></a>` on index."""
+    if article_prefix.startswith(("http://", "https://")):
+        rel_prefix = re.sub(r"^https?://[^/]+", "", article_prefix)
+    else:
+        rel_prefix = article_prefix
+    if not rel_prefix.startswith("/"):
+        rel_prefix = "/" + rel_prefix
+    if not rel_prefix.endswith("/"):
+        rel_prefix = rel_prefix + "/"
+    alts = [re.escape(rel_prefix)]
+    if article_prefix.startswith(("http://", "https://")):
+        alts.insert(0, re.escape(article_prefix.rstrip("/") + "/"))
+    prefix_pat = "(?:" + "|".join(alts) + ")"
+
+    card_re = re.compile(
+        rf'href\s*=\s*("?){prefix_pat}([a-z0-9][a-z0-9._-]*)/?\1[^>]*>(.*?)</a>',
+        re.IGNORECASE | re.DOTALL,
+    )
+    time_re = re.compile(r'<time[^>]*>([^<]+)</time>', re.IGNORECASE)
+    out: dict[str, str] = {}
+    for m in card_re.finditer(index_html):
+        slug = m.group(2).rstrip(".")
+        if slug in out:
+            continue
+        tm = time_re.search(m.group(3))
+        if not tm:
+            continue
+        dt = _parse_date(tm.group(1))
+        if dt is not None:
+            out[slug] = dt.astimezone(timezone.utc).isoformat()
+    return out
 
 
 def _absolute_article_url(source: Source, slug: str) -> str:
@@ -396,6 +438,8 @@ def ingest_scrape(
         )
         slugs = slugs[:MAX_ARTICLES_PER_RUN]
 
+    index_dates = _extract_index_dates(index_html, source.article_url_prefix)
+
     items: list[Item] = []
     errors: list[str] = []
     with cf.ThreadPoolExecutor(max_workers=ARTICLE_FETCH_WORKERS) as ex:
@@ -403,6 +447,8 @@ def ingest_scrape(
             if err:
                 errors.append(f"{slug}: {err}")
             elif item:
+                if not item.published_at and slug in index_dates:
+                    item.published_at = index_dates[slug]
                 items.append(item)
 
     if errors and not items:

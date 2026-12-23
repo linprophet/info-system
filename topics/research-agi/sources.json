@@ -177,6 +177,18 @@
       "article_url_prefix": "https://vllm.ai/blog/",
       "homepage": "https://vllm.ai/blog",
       "notes": "开源推理与服务系统工程博客（SSR scrape）"
+    },
+    {
+      "id": "lmms-lab",
+      "name": "LMMs-Lab Blog",
+      "group_id": "LAB_RESEARCH_BLOGS",
+      "type": "scrape",
+      "tier": "A",
+      "lang": "en",
+      "index_url": "https://www.lmms-lab.com/posts/",
+      "article_url_prefix": "https://www.lmms-lab.com/posts/",
+      "homepage": "https://www.lmms-lab.com/posts/",
+      "notes": "多模态/长视频/VLA/Agent Harness 开源研究实验室博客（SSR scrape）"
     }
   ]
 }
