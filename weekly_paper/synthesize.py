@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 from weekly_report.compose import _parse_iso  # 仅用于 typing 兼容
+from weekly_report.focus import render_focus_for_synth
 from weekly_report.llm import CostTracker, chat_text
 from weekly_report.sources import Source
 from weekly_report.storage import week_bounds
@@ -87,6 +88,8 @@ def synthesize_week(
     distinct_sources = len({it["source_id"] for it in kept})
 
     system = PROMPT_PATH.read_text(encoding="utf-8")
+    focus_block = render_focus_for_synth("paper")
+    focus_section = f"\n{focus_block}\n" if focus_block else ""
 
     topic_breakdown = "\n".join(
         f"- {t}: {topic_counts.get(t, 0)}" for t in TOPICS if topic_counts.get(t, 0) > 0
@@ -100,7 +103,8 @@ def synthesize_week(
         f"N_SOURCES: {distinct_sources}\n"
         f"N_DROPPED: {len(dropped)}  (= {n_heur} heuristic + {n_llm} LLM-low-score/noise)\n\n"
         f"Items by topic:\n{topic_breakdown}\n\n"
-        f"In the '🗑️ 已过滤' section, use the N_DROPPED value verbatim.\n\n"
+        f"In the '🗑️ 已过滤' section, use the N_DROPPED value verbatim.\n"
+        f"{focus_section}\n"
         f"Items (sorted by topic then score desc):\n"
         f"```json\n{json.dumps(payload, ensure_ascii=False, indent=2)}\n```"
     )

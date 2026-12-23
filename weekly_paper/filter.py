@@ -18,6 +18,7 @@ from weekly_report.filter import (
     heuristic_prefilter,
     _build_user_msg,
 )
+from weekly_report.focus import render_focus_for_filter
 from weekly_report.llm import CostTracker, chat_json
 from weekly_report.sources import Source
 from weekly_report.storage import append_jsonl
@@ -119,6 +120,9 @@ def filter_week(
         )
 
     system = PROMPT_PATH.read_text(encoding="utf-8")
+    focus_appendix = render_focus_for_filter("paper")
+    if focus_appendix:
+        system = system + "\n" + focus_appendix
     tracker = CostTracker()
     enriched: list[dict] = list(pre_dropped)
 

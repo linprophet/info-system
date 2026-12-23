@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from .compose import _parse_iso
+from .focus import render_focus_for_synth
 from .llm import CostTracker, chat_text
 from .sources import Source
 from .storage import REPORTS_DIR, week_bounds
@@ -99,6 +100,8 @@ def synthesize_week(
     distinct_sources = len({it["source_id"] for it in in_track})
 
     system = PROMPT_PATHS[track].read_text(encoding="utf-8")
+    focus_block = render_focus_for_synth(track)
+    focus_section = f"\n{focus_block}\n" if focus_block else ""
     diverted_var = "N_INDUSTRY" if track == "tech" else "N_TECH"
     user = (
         f"WEEK_ID: {week_id}\n"
@@ -108,7 +111,8 @@ def synthesize_week(
         f"N_SOURCES: {distinct_sources}\n"
         f"N_DROPPED: {len(dropped)}  (= {n_heur} heuristic + {n_llm} LLM-low-score/noise)\n"
         f"{diverted_var}: {len(diverted)}  (kept items diverted to the other track)\n\n"
-        f"Use N_DROPPED and {diverted_var} verbatim in the '🗑️ 已分流 / 过滤' section.\n\n"
+        f"Use N_DROPPED and {diverted_var} verbatim in the '🗑️ 已分流 / 过滤' section.\n"
+        f"{focus_section}\n"
         f"Items (sorted by score desc):\n"
         f"```json\n{json.dumps(payload, ensure_ascii=False, indent=2)}\n```"
     )

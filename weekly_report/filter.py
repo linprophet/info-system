@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
+from .focus import render_focus_for_filter
 from .llm import CostTracker, chat_json
 from .sources import Source
 from .storage import (
@@ -150,6 +151,9 @@ def filter_week(
     src_by_id = {s.id: s for s in sources}
     tracker = CostTracker()
     system = PROMPT_PATH.read_text(encoding="utf-8")
+    focus_appendix = render_focus_for_filter("report")
+    if focus_appendix:
+        system = system + "\n" + focus_appendix
 
     # heuristic pre-pass
     survivors: list[dict] = []

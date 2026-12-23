@@ -1,0 +1,53 @@
+# Reader Focus & Weekly Feedback Profile
+# 由 Agent 与你每周共同维护：
+# - 平时每周更新 active_focus / weekly_signals，实时引导 Synth 提炼重点（不频繁改动 filter system prompt）
+# - 每隔一定周期（如 3–4 周）集中复盘 weekly_signals，把稳定偏好沉淀回 prompts/filter.md 与 prompts/synthesize*.md
+
+updated_at: "2026-12-18"
+last_prompt_distill_at: "2026-12-18"
+
+settings:
+  inject_into_synth: true     # 注入到每周 Synth（引导 TL;DR、深度展开角度与关注优先级）
+  inject_into_filter: false   # 默认关闭，保持过滤基准稳定；如需临时加权可设为 true，或周期性集中合入 filter.md
+  recent_signals_weeks: 4     # Synth 参考最近几周的正负反馈样本
+
+active_focus:
+  - id: gui-os-agent
+    name: "实时 GUI / OS-level Agent 与新交互范式"
+    priority: high
+    tracks: [tech, industry, paper]
+    why: "重点关注低延迟看屏+操作电脑的原生产品与底层能力（如 Skydive 类实时 computer-use、语音/多模态桌面控制、端到端交互延迟与安全边界）。"
+    keywords: ["Skydive", "computer use", "GUI agent", "OS agent", "realtime voice control"]
+
+  - id: video-generative-renderer
+    name: "视频生成作为世界渲染器 / World Models"
+    priority: high
+    tracks: [tech, paper]
+    why: "关注视频生成从「开放式抽卡生成」走向「可控、几何一致的条件渲染器 / 交互式世界模型」的基础范式、接口设计与长时记忆系统。"
+    keywords: ["generative renderer", "world model", "video generation", "interactive rendering", "spatial memory"]
+
+  - id: frontier-posttrain-rl
+    name: "前沿大模型 Post-training、RL 与 AI 自主研究加速"
+    priority: high
+    tracks: [tech, paper]
+    why: "重点看一线 lab 后训练负责人的一手方法论（RLVR、推理训练、奖励设计、多模态后训练、harness 工程）以及 AI 加速自身研发（research acceleration）的实证进展。"
+    keywords: ["post-training", "RLVR", "Gemini 4", "research acceleration", "agent RL", "harness"]
+
+deprioritize:
+  - "泛泛的 AI 职场/PM 鸡汤或无具体技术/数据支撑的宏观空谈"
+  - "纯营销口径的产品小改版、无新方法/无定量对比的包装型发布"
+
+weekly_signals:
+  - week: "2026-W51"
+    valuable:
+      - "OpenAI Skydive（ChatGPT 实时看屏+语音操作 Mac）—— 重点关注技术原理与交互范式"
+      - "OpenAI Research Acceleration —— 重点关注 AI 加速研究/工程的实证机制"
+    missed: []
+    notes: "初始化 focus.yaml，后续每周补充最看重的条目与关注转移。"
+
+  - week: "2026-W49"
+    valuable:
+      - "Latent Space 访谈 Melvin Johnson & Omar Sanseviero（Gemini 4 后训练与开发者体验）"
+      - "Video Models as Generative Renderers: Foundations, Interfaces, Systems, and Beyond (arXiv:2612.02428)"
+    missed: []
+    notes: "两类典型高价值样本：一线核心技术负责人的深度一手访谈 + 明确定义新范式的立场/架构论文。"
